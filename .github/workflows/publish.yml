@@ -39,7 +39,7 @@ jobs:
           PKG=$(node -p "require('./package.json').version")
           test "${{ inputs.version }}" = "$PKG" || { echo "::error::input != package.json $PKG"; exit 1; }
 
-      - run: npm ci --ignore-scripts
+      # No runtime dependencies and no committed lockfile — nothing to install.
       - run: npm pack --dry-run
 
       - name: Publish
