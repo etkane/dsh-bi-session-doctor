@@ -1,6 +1,6 @@
 {
   "name": "dsh-bi-session-doctor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Diagnose and repair DeepSeek Harness sessions that refuse to load because of subagent/catalog version mismatches.",
   "type": "module",
   "license": "MIT",
