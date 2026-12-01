@@ -59,6 +59,12 @@ Add this bundle from the Plugins page using the repository URL, or with the CLI:
 dsh plugin --profile <profile> add "github:etkane/dsh-bi-session-doctor#main"
 ```
 
+To pin a version, use `#v1.1.0` instead of `#main`, or install the [prebuilt v1.1.0 tarball](https://github.com/etkane/dsh-bi-session-doctor/releases/download/v1.1.0/dsh-bi-session-doctor-1.1.0.tgz):
+
+```
+dsh plugin --profile <profile> add https://github.com/etkane/dsh-bi-session-doctor/releases/download/v1.1.0/dsh-bi-session-doctor-1.1.0.tgz
+```
+
 ## Safety
 
 - Diagnosis is read-only.
