@@ -1,8 +1,9 @@
 import { defaultSessionRoot, findSessionFile } from "../src/find.mjs";
-import { inspect, plan, applyWrite } from "../src/doctor.mjs";
+import { inspect, inspectBuffer, plan, planBuffer, applyWrite } from "../src/doctor.mjs";
+import { makeRoutes } from "./routes.mjs";
 
 export const name = "bi-session-doctor";
-export const inject = ["tools"];
+export const inject = ["tools", "webServer"];
 
 /**
  * The harness snapshots every tool value with walkJsonValue and rejects
@@ -58,72 +59,84 @@ async function loadDefineTool() {
     const { pathToFileURL } = await import("node:url");
     const req = createRequire(import.meta.url);
     const search = [
-      process.cwd(),
-      join(dirname(process.execPath), "..", "lib", "node_modules", "@deepseek-ai", "dsh"),
+      pathToFileURL(join(dirname(process.execPath), "..", "lib", "node_modules", "@deepseek-ai", "dsh", "node_modules", "@deepseek-ai", "dsh-tools", "lib", "index.js")).href,
+      pathToFileURL(join(process.cwd(), "node_modules", "@deepseek-ai", "dsh-tools", "lib", "index.js")).href,
     ];
-    const resolved = req.resolve("@deepseek-ai/dsh-tools", { paths: search });
-    const mod = await import(pathToFileURL(resolved).href);
-    if (typeof mod.defineTool === "function") return mod.defineTool;
-  } catch {
-    return null;
-  }
-  return null;
+    for (const url of search) {
+      try {
+        const mod = await import(url);
+        if (typeof mod.defineTool === "function") return mod.defineTool;
+      } catch { /* keep looking */ }
+    }
+  } catch { /* give up and report below */ }
+  throw new Error("cannot resolve @deepseek-ai/dsh-tools defineTool");
 }
 
-/** Resolve the canonical session file for a session id. */
 async function resolveFile(root, id) {
-  const { file, candidates } = await findSessionFile(root, id);
-  if (file) return file;
-  if (candidates.length > 1) {
-    throw new Error(`session id "${id}" is ambiguous; matches: ${candidates.join(", ")}`);
+  const hit = await findSessionFile(root, id);
+  if (!hit.file) {
+    const n = hit.candidates.length;
+    throw new Error(n > 1 ? `ambiguous session id ${id} (${n} matches)` : `session not found: ${id}`);
   }
-  throw new Error(`session "${id}" not found under ${root}`);
+  return hit.file;
+}
+
+function decodePasted(content) {
+  let data = String(content ?? "").trim();
+  const comma = data.indexOf(",");
+  if (data.startsWith("data:") && comma >= 0) data = data.slice(comma + 1);
+  const buf = Buffer.from(data.replace(/[\r\n\s]/g, ""), "base64");
+  if (buf.length === 0) throw new Error("content is not valid base64");
+  return buf;
 }
 
 async function registerTools(ctx) {
+  if (typeof ctx?.tools?.register !== "function") {
+    console.warn("[dsh-bi-session-doctor] ctx.tools.register missing, skip tool registration");
+    return;
+  }
   const defineTool = await loadDefineTool();
-  if (!defineTool) {
-    console.warn("[bi-session-doctor] @deepseek-ai/dsh-tools unavailable; tools not registered");
-    return;
-  }
-  if (!ctx?.tools?.register) {
-    console.warn("[bi-session-doctor] ctx.tools.register missing; tools not registered");
-    return;
-  }
 
   ctx.tools.register(defineTool({
     name: "session_doctor",
-    description: "Diagnose why a DeepSeek Harness session refuses to load. Checks every subagent/catalog event against the loader's version rules, finds foreign v3 writes and wrong v2+continuable fixes, and reports whether the session file itself is loadable. Read-only.",
+    description:
+      "Read-only diagnosis of a session that fails to load: classify every subagent/catalog event against legacy and native loader rules, flag foreign v3 writes and wrong v2+continuable fixes, check frame/header health. Does not modify the file.",
     parameters: {
       id: { type: "string", required: true, description: "Session id or unique prefix." },
       root: { type: "string", description: "Session root. Defaults to $DSH_SESSION_ROOT, else $DSH_HOME/sessions, else ~/.dsh/sessions." },
-      loader: { type: "string", enum: ["legacy", "native"], description: "Which loader rule set to validate against. 'legacy' accepts catalog v0-v2; 'native' also accepts v3. Defaults to legacy (the current 0.2.2 loader)." },
     },
     output: jsonOutput,
     async execute(args) {
-      const root = args.root || defaultSessionRoot();
-      const file = await resolveFile(root, args.id);
+      const file = await resolveFile(args.root || defaultSessionRoot(), args.id);
       return toLosslessJson(await inspect(file, { loader: args.loader }));
     },
   }));
 
   ctx.tools.register(defineTool({
     name: "session_doctor_fix",
-    description: "Repair catalog-version load failures in a DSH session. Dry-run by default: shows how many catalog events would change and validates the repaired file in memory. With apply=true, writes a .bak.doctor-<utc> backup then atomically replaces the session file. Re-encodes frames with the required header-only first frame and checksums. Requires a full application restart to reload the file.",
+    description:
+      "Plan or apply a repair for a catalog-version session load failure. Default is dry-run; apply=true writes with a .bak backup. Set source=paste with base64 content to inspect or preview a pasted session (apply is disk-only).",
     parameters: {
-      id: { type: "string", required: true, description: "Session id or unique prefix." },
-      root: { type: "string", description: "Session root. Defaults to $DSH_SESSION_ROOT, else $DSH_HOME/sessions, else ~/.dsh/sessions." },
-      loader: { type: "string", enum: ["legacy", "native"], description: "Target loader rule set. Defaults to legacy." },
-      apply: { type: "boolean", description: "Write the repaired file. Default false (dry-run only)." },
-      eventsPerFrame: { type: "integer", description: "Event rows per zstd frame when re-encoding. Default 256." },
+      id: { type: "string", description: "Session id or unique prefix (disk source)." },
+      root: { type: "string", description: "Session root." },
+      source: { type: "string", description: "disk (default) or paste." },
+      content: { type: "string", description: "base64 session bytes when source=paste." },
+      loader: { type: "string", description: "legacy (default) or native." },
+      apply: { type: "boolean", description: "Write the repaired file. Default false." },
+      eventsPerFrame: { type: "number", description: "Events per zstd frame on rewrite (default 256)." },
     },
     output: jsonOutput,
     async execute(args) {
-      const root = args.root || defaultSessionRoot();
-      const file = await resolveFile(root, args.id);
-      const result = await plan(file, { loader: args.loader, eventsPerFrame: args.eventsPerFrame });
-      const summary = toLosslessJson({
-        file,
+      let result;
+      if (args.source === "paste") {
+        result = await planBuffer(decodePasted(args.content), { loader: args.loader, eventsPerFrame: args.eventsPerFrame, file: "pasted-session" });
+      } else {
+        if (!args.id) throw new Error("id required for disk source");
+        const file = await resolveFile(args.root || defaultSessionRoot(), args.id);
+        result = await plan(file, { loader: args.loader, eventsPerFrame: args.eventsPerFrame });
+      }
+      const summary = {
+        file: result.before.file || "pasted-session",
         changed: result.changed,
         eventsPerFrame: result.eventsPerFrame,
         before: {
@@ -135,17 +148,32 @@ async function registerTools(ctx) {
         applied: false,
         backup: null,
         note: "Dry-run only; pass apply=true to write.",
-      });
+      };
       if (args.apply === true) {
-        summary.backup = await applyWrite(file, result.buffer);
+        if (args.source === "paste" || !result.before.file) {
+          throw new Error("apply is only supported for a session chosen from disk");
+        }
+        summary.backup = await applyWrite(result.before.file, result.buffer);
         summary.applied = true;
         summary.note = "Repaired. Fully restart the application (not just a browser refresh) to reload the session.";
       }
-      return summary;
+      return toLosslessJson(summary);
     },
   }));
 }
 
+function registerRoutes(ctx) {
+  if (typeof ctx?.webServer?.register !== "function") return;
+  const routes = makeRoutes();
+  const run = () => {
+    const disposers = routes.map((route) => ctx.webServer.register(route));
+    return () => { for (const dispose of disposers) if (typeof dispose === "function") dispose(); };
+  };
+  if (typeof ctx.effect === "function") ctx.effect(run, "bi-session-doctor: routes");
+  else run();
+}
+
 export function apply(ctx) {
+  registerRoutes(ctx);
   return registerTools(ctx);
 }

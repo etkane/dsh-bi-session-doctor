@@ -32,6 +32,15 @@ Once the bundle is installed and enabled, two tools are available:
 
 After a repair, **fully restart the application** (not just a browser refresh) so the gateway re-reads the file from disk.
 
+## Web UI
+
+The bundle also contributes a **Session doctor (catalog)** page to the DSH Web GUI. Enable the bundle and fully restart the application; a shield icon appears in the left sidebar. The page has two tabs:
+
+- **Pick session** — scans local sessions under the session root (optionally a custom root), shows each session with its generation, and lets you Inspect (read-only), Preview repair (in-memory, writes nothing), or Repair & write (backs up first, then atomically replaces the file).
+- **Paste session** — paste the base64 of a `session.v4.jsonl.zstd` file (raw or `data:...;base64,...`) to Inspect and Preview a repair, then download the repaired file. Writing to disk requires picking a local session in the first tab.
+
+All UI actions call the same doctor/plan logic as the tools; there is no separate implementation. The HTTP endpoints are loopback-only. After a repair, fully restart the application.
+
 ### Parameters
 
 | Parameter | Tool | Description |

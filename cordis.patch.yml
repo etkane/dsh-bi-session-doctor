@@ -1,5 +1,9 @@
 # dsh-bi-session-doctor bundle patch
-# Registers the Host half that provides session_doctor / session_doctor_fix.
+# Registers the dual-face plugin into the profile roster:
+#   Host half (exports ".")      -> session_doctor / session_doctor_fix tools
+#                                  plus /api/bi-session-doctor/* routes
+#   Browser half (exports "./client") -> sidebar panel with a session picker
+#                                  and a paste-a-session repair UI.
 - insert:
     - id: bi-session-doctor
       name: dsh-bi-session-doctor

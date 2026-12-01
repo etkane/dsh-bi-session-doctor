@@ -32,19 +32,19 @@ function parseLine(line) {
 }
 
 /**
- * Diagnose a session file for the catalog-version class of load failure.
+ * Diagnose a decoded session buffer for the catalog-version class of load
+ * failure. Every caller (tool, HTTP route, pasted content) uses this one
+ * implementation; only the source of `buffer` differs.
  *
- * @param {string} file  path to session.v4.jsonl.zstd
- * @param {{loader?: "legacy"|"native"}} opts
+ * @param {Buffer} buffer  zstd-encoded session bytes
+ * @param {{loader?: "legacy"|"native", file?: string}} opts
  */
-export async function inspect(file, opts = {}) {
+export async function inspectBuffer(buffer, opts = {}) {
   const loader = opts.loader === "native" ? "native" : "legacy";
-  const buf = await readFile(file);
-  const structure = scanZstdFrames(buf);
-  const { frames } = decodeFrames(buf);
+  const structure = scanZstdFrames(buffer);
+  const { frames } = decodeFrames(buffer);
   const lines = asLines(frames);
   const events = lines.map(parseLine).filter(Boolean);
-  const header = events[0];
   const catalogs = events.filter((e) => e && e.type === CATALOG_EVENT);
 
   const entries = catalogs.map((event) => {
@@ -72,9 +72,9 @@ export async function inspect(file, opts = {}) {
     headerFrameText.length > 0 && headerFrameText.indexOf("\n") !== headerFrameText.length - 1;
 
   return {
-    file,
+    file: opts.file ?? "",
     loader,
-    bytes: buf.length,
+    bytes: buffer.length,
     frames: structure.frames.length,
     torn: structure.tornStart !== undefined,
     zeroTail: structure.zeroTailAt !== undefined,
@@ -98,15 +98,26 @@ export async function inspect(file, opts = {}) {
 }
 
 /**
- * Build a repaired file buffer in memory (never writes disk).
- * @param {string} file
- * @param {{loader?: "legacy"|"native", eventsPerFrame?: number}} opts
+ * Diagnose a session file on disk.
+ * @param {string} file  path to session.v4.jsonl.zstd
+ * @param {{loader?: "legacy"|"native"}} opts
  */
-export async function plan(file, opts = {}) {
+export async function inspect(file, opts = {}) {
+  return inspectBuffer(await readFile(file), { ...opts, file });
+}
+
+/**
+ * Build a repaired file buffer in memory from decoded bytes (never writes
+ * disk). This is the single repair algorithm used by the tool, the HTTP
+ * route and the paste UI.
+ *
+ * @param {Buffer} buffer
+ * @param {{loader?: "legacy"|"native", eventsPerFrame?: number, file?: string}} opts
+ */
+export async function planBuffer(buffer, opts = {}) {
   const loader = opts.loader === "native" ? "native" : "legacy";
   const eventsPerFrame = opts.eventsPerFrame && opts.eventsPerFrame > 0 ? opts.eventsPerFrame : 256;
-  const buf = await readFile(file);
-  const { frames } = decodeFrames(buf);
+  const { frames } = decodeFrames(buffer);
   const lines = asLines(frames);
   const headerLine = lines[0];
   if (!headerLine || parseLine(headerLine)?.type !== undefined) {
@@ -130,8 +141,17 @@ export async function plan(file, opts = {}) {
     buffer: output,
     changed,
     eventsPerFrame,
-    before: await inspect(file, { loader }),
+    before: await inspectBuffer(buffer, { loader, file: opts.file }),
   };
+}
+
+/**
+ * Build a repaired file buffer from a session file on disk.
+ * @param {string} file
+ * @param {{loader?: "legacy"|"native", eventsPerFrame?: number}} opts
+ */
+export async function plan(file, opts = {}) {
+  return planBuffer(await readFile(file), { ...opts, file });
 }
 
 /**
