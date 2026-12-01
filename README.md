@@ -11,6 +11,18 @@ A DSH session is a sequence of checksummed Zstandard frames: frame 0 is exactly 
 
 Neither cause is related to plugin or setting switches. Session loading reads only the session file.
 
+## Where v3 catalogs come from (not a plugin)
+
+The `version: 3` catalog fact is written by the **DSH core `@deepseek-ai/dsh-subagent` package**, not by any plugin. Source evidence from the installed runtimes:
+
+- DSH **0.2.2-rc.5** `@deepseek-ai/dsh-subagent/lib/index.js` → `establishCatalogChild()` appends `subagent/catalog` with `version: 3` plus a `name` field, every time the `subagent` tool creates a local child.
+- DSH **0.2.2-rc.1** (older) `establishCatalogChild()` appends `version: 0` **without** a `name` field, and its loader's `catalogFact()` accepts only v0–v2.
+- rc.5's loader adds `nativeCatalogFact()` (`worker.cjs:12754`) which accepts v3; rc.1's loader rejects it with `subagent/catalog requires a supported versioned catalog fact`.
+
+A session therefore breaks when versions are mixed: rc.5 writes a v3 catalog, then an rc.1 loader reads the same session. Fixing the file to the target loader's rules (via this plugin) restores loadability, but the durable fix is to **stay on a single DSH version** — rc.5 both writes and accepts v3 natively.
+
+No installed plugin writes `subagent/catalog` events. A scan of all profile bundles found only unrelated `version: 3` strings (a plugin's own cache and pack formats). The failure is not caused by disabling a plugin or changing a setting.
+
 ## Tools
 
 Once the bundle is installed and enabled, two tools are available:

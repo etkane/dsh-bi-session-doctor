@@ -11,6 +11,18 @@ DSH 会话是一串带校验和的 Zstandard 帧：第 0 帧只有表头行，�
 
 这两种原因都与插件或设置开关无关：会话加载只读取会话文件本身。
 
+## v3 目录来自哪里（不是插件）
+
+`version: 3` 目录事件是 **DSH 核心包 `@deepseek-ai/dsh-subagent` 写入的**，不是任何插件。已安装运行时的源码证据：
+
+- DSH **0.2.2-rc.5** 的 `@deepseek-ai/dsh-subagent/lib/index.js` 中 `establishCatalogChild()` 每次通过 `subagent` 工具创建本地子代理时，都会追加带 `version: 3` 和 `name` 字段的 `subagent/catalog`。
+- 旧版 **0.2.2-rc.1** 的同函数追加的是 `version: 0` 且**没有** `name` 字段，其加载器 `catalogFact()` 只接受 v0–v2。
+- rc.5 的加载器新增 `nativeCatalogFact()`（worker.cjs:12754）接受 v3；rc.1 的加载器拒绝它并报 `subagent/catalog requires a supported versioned catalog fact`。
+
+因此会话在版本混用时损坏：rc.5 写入 v3 目录，随后 rc.1 加载器读取同一会话即崩。用本插件按目标加载器规则修复文件可恢复加载，但长久之计是**固定使用单一 DSH 版本**——rc.5 既写 v3 也能原生读 v3。
+
+没有任何已安装插件会写 `subagent/catalog` 事件。扫描 profile 下所有 bundle 只发现无关的 `version: 3` 字符串（某插件自己的缓存和打包格式）。故障不是关闭插件或修改设置导致的。
+
 ## 工具
 
 安装并启用此 bundle 后，可用两个工具：
