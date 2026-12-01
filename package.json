@@ -4,6 +4,10 @@
   "description": "Diagnose and repair DeepSeek Harness sessions that refuse to load because of subagent/catalog version mismatches.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/etkane/dsh-bi-session-doctor"
+  },
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
