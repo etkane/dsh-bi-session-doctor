@@ -1,5 +1,9 @@
 # dsh-bi-session-doctor
 
+[English](README.md) · [中文](README.zh.md)
+
+> **中文说明**：本插件诊断并修复因 `subagent/catalog` 版本不匹配而无法加载的 DeepSeek Harness（DSH）会话。安装启用后在左侧边栏出现「会话医生·catalog」入口，可选择本机会话或粘贴会话文件 base64 进行检查、预览修复与下载；写盘前先备份，修复后需完全重启应用。完整中文文档见 [README.zh.md](README.zh.md)。v3 目录由 DSH 核心 `dsh-subagent` 写入，与插件无关。
+
 Diagnose and repair DeepSeek Harness (DSH) sessions that refuse to load because of `subagent/catalog` version mismatches.
 
 ## What it fixes

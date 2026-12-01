@@ -1,5 +1,7 @@
 # dsh-bi-session-doctor
 
+[English](README.md) · [中文](README.zh.md)
+
 诊断并修复因 `subagent/catalog` 版本不匹配而无法加载的 DeepSeek Harness（DSH）会话。
 
 ## 修复的问题
