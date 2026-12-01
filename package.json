@@ -21,6 +21,8 @@
   "exports": {
     ".": "./plugin/index.mjs",
     "./client": "./plugin/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "dsh": {

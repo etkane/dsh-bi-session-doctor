@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "BI session doctor",
-    "description": "Diagnoses and repairs DeepSeek Harness sessions that refuse to load because of subagent/catalog version mismatches (foreign v3 writes, wrong v2+continuable fixes). Adds the session_doctor (read-only diagnosis) and session_doctor_fix (dry-run by default, apply=true writes with a backup) tools. A full application restart is required after a repair; no plugin or setting is the cause of these load failures."
+    "description": "Diagnoses and repairs DeepSeek Harness sessions that refuse to load because of subagent/catalog version mismatches (foreign v3 writes, wrong v2+continuable fixes). Adds a sidebar Session doctor (catalog) page to pick a local session or paste a session file's base64 for inspection, repair preview, and download; plus the session_doctor (read-only diagnosis) and session_doctor_fix (dry-run by default, apply=true writes with a backup) tools. A full application restart is required after a repair; no plugin or setting is the cause of these load failures.",
+    "detail": "README.md"
   }
 }
