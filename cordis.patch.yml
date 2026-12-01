@@ -1,0 +1,5 @@
+# dsh-bi-session-doctor bundle patch
+# Registers the Host half that provides session_doctor / session_doctor_fix.
+- insert:
+    - id: bi-session-doctor
+      name: dsh-bi-session-doctor

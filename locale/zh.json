@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "毕沧会话医生",
+    "description": "诊断并修复因 subagent/catalog 版本不匹配而无法加载的 DeepSeek Harness 会话（外部写入的 v3、错误的 v2+continuable 组合）。提供 session_doctor（只读诊断）与 session_doctor_fix（默认演练，apply=true 才写盘并先备份）工具。修复后需完全重启应用；此类加载失败与插件或设置开关无关。"
+  }
+}
