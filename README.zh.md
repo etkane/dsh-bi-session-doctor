@@ -59,6 +59,10 @@ DSH 会话是一串带校验和的 Zstandard 帧：第 0 帧只有表头行，�
 dsh plugin --profile <profile> add "github:etkane/dsh-bi-session-doctor#main"
 ```
 
+也可在 **插件 → 发现（Plugin Market）** 中搜索 `dsh-bi-session-doctor` 一键安装；该市场从 [awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 目录收录本插件，通常一天内生效。若用命令行安装，安装后请**完全重启应用**，侧边栏的「会话医生·catalog」入口才会出现。
+
+锁定版本可把 `#main` 换成 `#v1.1.0`。
+
 ## 安全
 
 - 诊断只读。
